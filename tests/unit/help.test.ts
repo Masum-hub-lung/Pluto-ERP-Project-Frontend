@@ -6,6 +6,8 @@ test('PEP-510: the help topic is the longest matching path', () => {
   assert.equal(helpFor('/sales/invoices/new').title, 'Write a sales invoice')
   assert.equal(helpFor('/sales/invoices/12').title, 'Sales')
   assert.equal(helpFor('/lc/new').title, 'Open a letter of credit')
+  assert.equal(helpFor('/inventory/products/7/edit').title, 'Items, SKUs and barcodes')
+  assert.equal(helpFor('/inventory/warehouses').title, 'Inventory')
   assert.equal(helpFor('/lc/12?tab=terms').title, 'Letters of credit')
   assert.equal(helpFor('/settings/users').title, 'Users and roles')
   assert.equal(helpFor('/settings/tax').title, 'Settings')

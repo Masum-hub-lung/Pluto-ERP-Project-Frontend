@@ -29,9 +29,10 @@ test('a service sends no warehouse rows and no purchase cost (CF-09)', () => {
   assert.equal(input.expense_ledger_id, 40)
 })
 
-test('on edit an empty code and an unchosen expense account are not sent', () => {
+test('on edit the code (SKU) and an unchosen expense account are not sent', () => {
   const input = toProductInput(values({ code: '' }), 'edit')
   assert.equal(input.code, undefined)
+  assert.equal('code' in toProductInput(values({ code: 'OIL-00001' }), 'edit'), false, 'the SKU never changes after save')
   assert.equal('expense_ledger_id' in input, false)
   assert.equal(toProductInput(values({ code: '' }), 'add').code, undefined)
 })

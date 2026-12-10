@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import type { StockLevel } from '../../api/contract.gen'
@@ -11,6 +12,7 @@ import { ProblemBanner } from '../../components/ProblemBanner'
 import { NotFound } from '../../components/states'
 import { SummaryTile } from '../../components/SummaryTile'
 import { DetailHeader, panel, RecentMovements, type HeaderAction } from './parts'
+import { PrintLabelsDialog, SkuPreview } from './SkuBarcode'
 
 /**
  * D4 Product details (02 #page-d4; backlog P11.2-FE-01): what the item is, its stock in every warehouse (each opens
@@ -33,6 +35,7 @@ export function ProductDetails() {
   const [params, setParams] = useSearchParams()
   const TABS = [{ value: 'overview', label: 'Overview' }, { value: 'activity', label: 'Activity and prices' }]
   const tab = params.get('tab') === 'activity' ? 'activity' : 'overview'
+  const [printing, setPrinting] = useState(false)
 
   if (q.error instanceof ApiError && q.error.status === 404) return <NotFound what="this item" back="/inventory/products" backLabel="Products" />
   if (q.error) return <ProblemBanner error={q.error} onRetry={() => void q.refetch()} />
@@ -47,6 +50,8 @@ export function ProductDetails() {
       { label: 'Adjust stock', icon: 'sliders-horizontal', onClick: () => navigate(`/inventory/adjustments/new?product_id=${p.id}`), testId: 'adjust-product' },
       { label: 'Transfer', icon: 'arrow-left-right', onClick: () => navigate(`/inventory/transfers/new?product_id=${p.id}`), testId: 'transfer-product' },
     ] : []),
+    // SKU and barcodes: Code 128 labels of the item's code, for anyone who can see the item.
+    { label: 'Print labels', icon: 'printer', onClick: () => setPrinting(true), testId: 'print-product-labels' },
   ]
   const levels = (p.warehouses ?? []).map((l: StockLevel) => ({ id: l.warehouse_id, warehouse: l.warehouse_name, onHand: `${l.qty_on_hand} ${p.unit}`,
     reorder: l.reorder_level === '0.000' ? '—' : l.reorder_level, value: l.value ?? '', status: STATUS[l.status]?.label ?? l.status }))
@@ -108,7 +113,8 @@ export function ProductDetails() {
               <Card title="A service"><p style={{ margin: 0, color: 'var(--ink-muted)' }}>Services are sold or bought but keep no stock, so they have no warehouses or movements.</p></Card>
             )}
           </div>
-          <section className="lf-c4" style={{ ...panel, padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10 }} aria-label="Item facts">
+          <div className="lf-c4" style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
+          <section style={{ ...panel, padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 10 }} aria-label="Item facts">
             <h2 style={{ margin: 0, font: '650 16px/24px var(--font-sans)' }}>Item facts</h2>
             {facts.map((f) => (
               <div key={f.label} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
@@ -116,8 +122,11 @@ export function ProductDetails() {
               </div>
             ))}
           </section>
+          <SkuPreview mode="edit" categoryId="" typed="" saved={p.code} />
+          </div>
         </div>
       )}
+      {printing && <PrintLabelsDialog product={p} onClose={() => setPrinting(false)} />}
     </>
   )
 }

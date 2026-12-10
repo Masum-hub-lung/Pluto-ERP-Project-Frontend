@@ -23,6 +23,7 @@ import { LedgerPicker } from '../../components/pickers/LedgerPicker'
 import { ProblemBanner } from '../../components/ProblemBanner'
 import { ResponsiveDialog } from '../../components/ResponsiveDialog'
 import { Forbidden, NotFound } from '../../components/states'
+import { SkuPreview } from './SkuBarcode'
 
 /**
  * D2 Add product or service / D3 Edit product (Inv-Add.dc.html, Inv-Service.dc.html, Inv-Edit.dc.html; backlog
@@ -115,9 +116,10 @@ function Form({ mode, product }: { mode: 'add' | 'edit'; product: Product | null
   const errorCount = Object.keys(errors).length
   const err = (k: string) => (k.split('.').reduce<unknown>((o, s) => (o as Record<string, unknown> | undefined)?.[s], errors) as { message?: string } | undefined)?.message
   const dirty = { shouldDirty: true, shouldValidate: submitCount > 0 }
+  // Same series as the server (parent + sub-category prefix); the number itself comes from the API's preview.
   const category = categories.data?.find((c) => String(c.id) === watch('category_id'))
   const parentPrefix = category?.parent_id ? categories.data?.find((c) => c.id === category.parent_id)?.code_prefix : null
-  const codeHint = `${category?.code_prefix || parentPrefix || 'PRD'}-…`
+  const codeHint = `${[parentPrefix, category?.code_prefix].filter(Boolean).join('-') || 'PRD'}-…`
 
   async function onValid(values: ProductFormParsed) {
     setFormError(null)
@@ -238,8 +240,9 @@ function Form({ mode, product }: { mode: 'add' | 'edit'; product: Product | null
               <Field label="Item name" required error={err('name')} hint={service ? undefined : 'Include the pack size, e.g. 5L jar'} htmlFor="p-name">
                 <Input id="p-name" {...register('name')} invalid={!!err('name')} placeholder={service ? 'e.g. Delivery charge' : 'e.g. Soybean oil 5L jar'} />
               </Field>
-              <Field label="Item code" error={err('code')} hint={mode === 'add' ? 'Leave empty to number it from the category prefix' : undefined} htmlFor="p-code">
-                <Input id="p-code" mono {...register('code')} invalid={!!err('code')} placeholder={codeHint} />
+              <Field label="Item code (SKU)" error={err('code')} htmlFor="p-code"
+                hint={mode === 'add' ? 'Leave empty to number it from the category, e.g. ELE-MOB-00001' : "Fixed once saved: it is the item's barcode"}>
+                <Input id="p-code" mono {...register('code')} invalid={!!err('code')} placeholder={codeHint} readOnly={mode === 'edit'} aria-readonly={mode === 'edit'} />
               </Field>
               <Field label="Category" error={err('category_id')} htmlFor="p-category">
                 <Select id="p-category" options={options(categories.data, 'None')} {...register('category_id')} />
@@ -386,6 +389,7 @@ function Form({ mode, product }: { mode: 'add' | 'edit'; product: Product | null
               <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>Read only: quantities change through bills, invoices and stock documents.</span>
             </section>
           )}
+          <SkuPreview mode={mode} categoryId={watch('category_id')} typed={watch('code')} saved={product?.code} />
           <section style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--radius-md)', padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <span className="lf-label">{service ? 'Service' : 'Stock item'}</span>
             <span style={{ fontSize: 13, lineHeight: '18px', color: 'var(--ink-muted)' }}>

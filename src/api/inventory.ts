@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import type { Ledger, Lookup, LookupInput, PageMeta, Product, ProductInput, StockMovement, TaxRule, UnitInput, Warehouse, WarehouseInput } from './contract.gen'
+import type { Ledger, Lookup, LookupInput, PageMeta, Product, ProductCodePreview, ProductInput, StockMovement, TaxRule, UnitInput, Warehouse, WarehouseInput } from './contract.gen'
 
 /**
  * Inventory masters data access (05 Inventory tag, backlog P3.2-FE-01): units, tax rules, product categories, stock
@@ -213,6 +213,29 @@ export function useUpdateProduct(id: number) {
       (await api.request<{ data: Product }>('PATCH', `/products/${id}`, { body: input, ifMatch: `W/"${version}"` })).data.data,
     onSuccess: refresh,
   })
+}
+
+/**
+ * GET /products/code-preview (D2; SKU and barcodes): the code (SKU) a new item would get from its category's series, or
+ * a typed code checked for use, with its Code 128 barcode. Nothing is taken until the item is saved. `enabled` false
+ * (e.g. the typed code fails the form's pattern) skips the call.
+ */
+export function useCodePreview(f: { category_id?: number; code?: string }, enabled = true) {
+  return useQuery({
+    queryKey: ['company', api.getCompany(), 'products', 'code-preview', f],
+    queryFn: async ({ signal }) => (await api.request<{ data: ProductCodePreview }>('GET', '/products/code-preview', { query: { ...f }, signal })).data.data,
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 5_000,
+  })
+}
+
+export type LabelLayout = 'roll' | 'a4'
+
+/** GET /products/{id}/labels/pdf (D4 Print barcode labels): the label PDF, opened in a new tab to print. */
+export function fetchProductLabels(id: number, f: { copies: number; layout: LabelLayout; show_price: boolean }) {
+  return api.request<Blob>('GET', `/products/${id}/labels/pdf`, { query: { copies: f.copies, layout: f.layout, show_price: String(f.show_price) }, responseType: 'blob' })
+    .then((r) => r.data)
 }
 
 export function useDeleteProduct(id: number) {
