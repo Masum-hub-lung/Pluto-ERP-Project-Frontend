@@ -59,7 +59,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       </>}>
       <div style={{ display: 'grid', gap: 12 }}>
         <p style={{ margin: 0, color: 'var(--ink-muted)' }}>
-          Fill the template (one item per row; name, unit and selling price are required), then check the file. Nothing is saved until every row is right.
+          Fill the template (one item per row; name and unit are required, the selling price can be added later), then check the file. Nothing is saved until every row is right.
         </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <Button variant="ghost" size="sm" icon="download" onClick={template} data-testid="import-template">Download template</Button>

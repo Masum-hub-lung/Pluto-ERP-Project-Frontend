@@ -29,6 +29,15 @@ test('a service sends no warehouse rows and no purchase cost (CF-09)', () => {
   assert.equal(input.expense_ledger_id, 40)
 })
 
+test('the selling price may wait: empty is sent as null (0.00 on the server) and 0.00 shows as empty', () => {
+  assert.equal(productSchema.safeParse(values({ selling_price: '' })).success, true)
+  assert.equal(toProductInput(values({ selling_price: ' ' }), 'add').selling_price, null)
+  assert.equal(toProductInput(values({ selling_price: '' }), 'edit').selling_price, null)
+  const form = toProductForm({ item_type: 'product', name: 'Lux soap', code: 'PRD-00001', unit: 'pcs', unit_id: 4, selling_price: '0.00', income_ledger_id: 31,
+    track_stock: true, stock_status: 'out_of_stock', units: [], is_active: true, version: 1 } as never, '4', [])
+  assert.equal(form.selling_price, '')
+})
+
 test('on edit the code (SKU) and an unchosen expense account are not sent', () => {
   const input = toProductInput(values({ code: '' }), 'edit')
   assert.equal(input.code, undefined)

@@ -299,7 +299,7 @@ function Form({ mode, product }: { mode: 'add' | 'edit'; product: Product | null
 
           <Card title="Pricing" subtitle="Prices before tax. Invoices can still change them per line.">
             <div style={grid}>
-              <Field label="Selling price" required error={err('selling_price')} htmlFor="p-price">
+              <Field label="Selling price" error={err('selling_price')} hint="Leave empty to set it later" htmlFor="p-price">
                 <Input id="p-price" prefix="৳" align="right" mono inputMode="decimal" {...register('selling_price')} invalid={!!err('selling_price')} placeholder="0.00" />
               </Field>
               <Field label="Wholesale price" error={err('wholesale_price')} hint="For customers on the wholesale tier" htmlFor="p-wholesale">
