@@ -74,7 +74,7 @@ test('owner sets up warehouses, a category tree, a unit, a product with reorder 
   await page.getByLabel('Reorder level, Narayanganj depot').fill('10')
   await page.getByLabel('Reorder quantity, Narayanganj depot').fill('30')
   await page.getByTestId('save-product').click()
-  await page.getByText('Soybean oil 5L jar added as OIL-0001').waitFor()
+  await page.getByText('Soybean oil 5L jar added as OIL-00001').waitFor()
   await page.waitForURL(/\/inventory\/products$/)
 
   // D2 service variant: no stock sections, an expense account
@@ -89,16 +89,16 @@ test('owner sets up warehouses, a category tree, a unit, a product with reorder 
   await page.getByLabel('Expense account').fill('6105')
   await page.getByRole('option', { name: /6105/ }).first().click()
   await page.getByTestId('save-product').click()
-  await page.getByText('Delivery charge added as PRD-0001').waitFor()
+  await page.getByText('Delivery charge added as PRD-00001').waitFor()
 
   // D1: both listed with their figures; the type filter lives in the URL
   await page.waitForURL(/\/inventory\/products$/)
   // Cost is the moving-average cost, 0 until purchase bills post (P4); on hand 0, so out of stock.
-  assert.match(await row(page, 'OIL-0001').innerText(), /Soybean oil[\s\S]*can[\s\S]*0\.00[\s\S]*920\.00[\s\S]*0\.000[\s\S]*Out of stock/)
-  assert.match(await row(page, 'PRD-0001').innerText(), /Service/)
+  assert.match(await row(page, 'OIL-00001').innerText(), /Soybean oil[\s\S]*can[\s\S]*0\.00[\s\S]*920\.00[\s\S]*0\.000[\s\S]*Out of stock/)
+  assert.match(await row(page, 'PRD-00001').innerText(), /Service/)
   await page.goto('/inventory/products?type=service')
-  await row(page, 'PRD-0001').waitFor()
-  assert.equal(await row(page, 'OIL-0001').count(), 0)
+  await row(page, 'PRD-00001').waitFor()
+  assert.equal(await row(page, 'OIL-00001').count(), 0)
   assert.deepEqual(errors, [])
   await context.close()
 })
@@ -108,7 +108,7 @@ test('edit with a concurrent change keeps the input; an unused item deletes, a u
   const api = apiFor(page)
   await signIn(page, OWNER)
   await page.goto('/inventory/products')
-  await row(page, 'OIL-0001').getByRole('button', { name: /^Edit / }).click() // a row opens D4; the pencil opens the form
+  await row(page, 'OIL-00001').getByRole('button', { name: /^Edit / }).click() // a row opens D4; the pencil opens the form
   await page.waitForURL(/\/inventory\/products\/\d+\/edit$/)
   const id = page.url().split('/').at(-2)
   assert.equal(await page.getByLabel('Reorder level, Tejgaon warehouse').inputValue(), '20')
@@ -127,7 +127,7 @@ test('edit with a concurrent change keeps the input; an unused item deletes, a u
   await page.getByTestId('save-product').click()
   await page.getByText('Changes saved').waitFor()
   await page.waitForURL(/\/inventory\/products$/)
-  await row(page, 'OIL-0001').getByText('950.00').waitFor()
+  await row(page, 'OIL-00001').getByText('950.00').waitFor()
 
   // An item never used deletes after typing its name
   await page.goto('/inventory/products/new')
@@ -162,7 +162,7 @@ test('edit with a concurrent change keeps the input; an unused item deletes, a u
     sql("DELETE FROM stock_movements WHERE source_type = 'e2e_check'")
   }
 
-  // The activity of OIL-0001 shows the changes
+  // The activity of OIL-00001 shows the changes
   await page.goto(`/inventory/products/${id}/edit`)
   await page.getByText('Activity', { exact: true }).waitFor()
   await page.getByText(/Selling price|selling_price/i).first().waitFor()
@@ -176,7 +176,7 @@ test('roles: Store keeper adds and edits without costs; Sales staff and Viewer o
   // Store keeper (inventory.create/edit, no view_costs): lands on products, no cost or value anywhere (BR-052, TC-AUTH-010)
   await signIn(page, STORE)
   await page.waitForURL(/\/inventory\/products$/)
-  await row(page, 'OIL-0001').waitFor()
+  await row(page, 'OIL-00001').waitFor()
   const h = await headers(page)
   assert.ok(!h.some((x) => x.includes('COST') || x.includes('VALUE')), `no cost columns: ${h}`)
   await page.getByTestId('new-product').click()
@@ -188,8 +188,8 @@ test('roles: Store keeper adds and edits without costs; Sales staff and Viewer o
   await page.getByLabel('Selling price').fill('260.00')
   await incomeReady(page)
   await page.getByTestId('save-product').click()
-  await page.getByText('Mustard oil 1L bottle added as OIL-0002').waitFor()
-  await row(page, 'OIL-0002').click()
+  await page.getByText('Mustard oil 1L bottle added as OIL-00002').waitFor()
+  await row(page, 'OIL-00002').click()
   await page.getByTestId('product-name').getByText('Mustard oil 1L bottle').waitFor() // D4 (P11)
   assert.equal(await page.getByTestId('tile-value').count(), 0, 'no stock value on D4 without inventory.view_costs')
   await page.getByTestId('edit-product').click()
@@ -206,10 +206,10 @@ test('roles: Store keeper adds and edits without costs; Sales staff and Viewer o
   for (const who of [SALES, VIEWER]) {
     await signIn(page, who)
     await page.goto('/inventory/products')
-    await row(page, 'OIL-0001').waitFor()
+    await row(page, 'OIL-00001').waitFor()
     assert.ok((await headers(page)).includes('COST (৳)'), `${who} sees costs`)
     assert.equal(await page.getByTestId('new-product').count(), 0, `${who}: no New item`)
-    await row(page, 'OIL-0001').click()
+    await row(page, 'OIL-00001').click()
     await page.getByTestId('product-name').waitFor()
     assert.match(page.url(), /\/inventory\/products\/\d+$/, `${who}: a row opens the details, not the edit form`)
     assert.equal(await page.getByTestId('edit-product').count(), 0, `${who}: no Edit`)
@@ -236,7 +236,7 @@ test('database: one inventory ledger under 1301 per warehouse; reorder settings 
   assert.deepEqual(ledgers, [['WH-NGJ', '1301-02', '1301'], ['WH-TEJ', '1301-01', '1301']])
   assert.equal(sqlRows(`SELECT COUNT(*) FROM ledgers WHERE ledger_kind = 'inventory'`)[0][0], '2', 'no stray inventory ledgers')
   const settings = sqlRows(`SELECT w.code, s.reorder_level, s.reorder_qty FROM product_warehouse_settings s JOIN products p ON p.id = s.product_id
-    JOIN warehouses w ON w.id = s.warehouse_id WHERE p.code = 'OIL-0001' ORDER BY w.code`)
+    JOIN warehouses w ON w.id = s.warehouse_id WHERE p.code = 'OIL-00001' ORDER BY w.code`)
   assert.deepEqual(settings, [['WH-NGJ', '10.000', '30.000'], ['WH-TEJ', '20.000', '50.000']])
   assert.equal(sqlRows(`SELECT COUNT(*) FROM product_warehouse_settings s JOIN products p ON p.id = s.product_id WHERE p.item_type = 'service'`)[0][0], '0')
   assert.equal(sqlRows(`SELECT COUNT(*) FROM stock_balances`)[0][0], '0', 'no stock before P4')
@@ -251,7 +251,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     const { context, page, errors } = await newPage({ viewport, isMobile: phone, hasTouch: viewport.width < 900 })
     await signIn(page, OWNER)
     await page.goto('/inventory/products')
-    await (phone ? page.locator('.lf-cardrow', { hasText: 'OIL-0001' }) : row(page, 'OIL-0001')).waitFor()
+    await (phone ? page.locator('.lf-cardrow', { hasText: 'OIL-00001' }) : row(page, 'OIL-00001')).waitFor()
     await assertNoPageScroll(page, `${name} product list`)
     await page.goto('/inventory/products/new')
     await page.getByLabel('Item name').waitFor()

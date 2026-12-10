@@ -84,7 +84,8 @@ export function toProductInput(v: ProductFormParsed, mode: 'add' | 'edit'): Prod
     barcode: nil(v.barcode), selling_price: v.selling_price.trim(), wholesale_price: nil(v.wholesale_price), last_purchase_cost: service ? null : nil(v.last_purchase_cost),
     tax_rule_id: id(v.tax_rule_id), income_ledger_id: Number(v.income_ledger_id), is_active: v.is_active,
   }
-  if (v.code.trim() || mode === 'edit') input.code = v.code.trim() ? v.code.trim().toUpperCase() : undefined
+  // The code (SKU) is the value of the item's barcode labels: set once on create (empty = the category's next number), never sent on edit.
+  if (mode === 'add' && v.code.trim()) input.code = v.code.trim().toUpperCase()
   if (v.expense_ledger_id || mode === 'add') input.expense_ledger_id = id(v.expense_ledger_id)
   input.units = v.units.map((u) => ({ unit_id: Number(u.unit_id), factor: u.factor.trim() }))
   if (!service) input.warehouses = v.warehouses.map((w) => ({ warehouse_id: w.warehouse_id, reorder_level: w.reorder_level || '0', reorder_qty: w.reorder_qty || '0' }))

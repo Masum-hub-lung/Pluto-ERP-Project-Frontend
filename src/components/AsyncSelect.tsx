@@ -15,6 +15,12 @@ export interface AsyncSelectProps<T> {
   disabled?: boolean
   id?: string
   'aria-label'?: string
+  /**
+   * Scanning (SKU and barcodes): an item the typed text names exactly (code or barcode). With it, Enter on fresh text
+   * searches at once instead of waiting for the 250 ms search, and picks the first result if it is an exact match, so a
+   * barcode scanner (types the code, then Enter) never picks a row of the previous results.
+   */
+  exactMatch?: (item: T, text: string) => boolean
 }
 
 /**
@@ -27,7 +33,7 @@ export interface AsyncSelectProps<T> {
  * the input (320 px minimum, never past the viewport), flips above when there is not enough room below, and follows
  * the input on scroll and resize.
  */
-export function AsyncSelect<T>({ value, onChange, search, itemKey, itemLabel, renderItem, placeholder = 'Type to search', invalid, disabled, id, ...rest }: AsyncSelectProps<T>) {
+export function AsyncSelect<T>({ value, onChange, search, itemKey, itemLabel, renderItem, placeholder = 'Type to search', invalid, disabled, id, exactMatch, ...rest }: AsyncSelectProps<T>) {
   const { Input, Icon } = ds()
   const listId = useId()
   const [text, setText] = useState(value ? itemLabel(value) : '')
@@ -35,6 +41,8 @@ export function AsyncSelect<T>({ value, onChange, search, itemKey, itemLabel, re
   const [state, setState] = useState({ open: false, active: -1 })
   const [loading, setLoading] = useState(false)
   const typed = useRef(false)
+  /** The search text the shown items answer (null before the first answer). */
+  const itemsFor = useRef<string | null>(null)
   const anchor = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<React.CSSProperties | null>(null)
 
@@ -67,8 +75,9 @@ export function AsyncSelect<T>({ value, onChange, search, itemKey, itemLabel, re
     const ctrl = new AbortController()
     setLoading(true)
     const t = setTimeout(() => {
-      search(typed.current ? text.trim() : '', ctrl.signal)
-        .then((r) => { setItems(r); setState((s) => ({ ...s, active: r.length ? 0 : -1 })) })
+      const q = typed.current ? text.trim() : ''
+      search(q, ctrl.signal)
+        .then((r) => { itemsFor.current = q; setItems(r); setState((s) => ({ ...s, active: r.length ? 0 : -1 })) })
         .catch(() => { if (!ctrl.signal.aborted) setItems([]) })
         .finally(() => { if (!ctrl.signal.aborted) setLoading(false) })
     }, 250)
@@ -84,8 +93,30 @@ export function AsyncSelect<T>({ value, onChange, search, itemKey, itemLabel, re
     setState({ open: false, active: -1 })
   }
 
+  /** Enter on text the shown items do not answer yet (a scan): search now; pick the first result when it matches exactly. */
+  function pickExactNow(q: string) {
+    search(q, new AbortController().signal).then((r) => {
+      itemsFor.current = q
+      setItems(r)
+      const first = r[0]
+      if (first && exactMatch?.(first, q)) {
+        typed.current = false
+        onChange(first)
+        setText(itemLabel(first))
+        setState({ open: false, active: -1 })
+      } else {
+        setState({ open: true, active: r.length ? 0 : -1 })
+      }
+    }).catch(() => undefined)
+  }
+
   function onKeyDown(e: React.KeyboardEvent) {
     if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Home', 'End'].includes(e.key)) return
+    if (e.key === 'Enter' && exactMatch && typed.current && text.trim() !== '' && itemsFor.current !== text.trim()) {
+      e.preventDefault()
+      pickExactNow(text.trim())
+      return
+    }
     if (e.key === 'Enter' && !state.open) return
     e.preventDefault()
     const r = comboKey(state, e.key as ComboKey, items.length)

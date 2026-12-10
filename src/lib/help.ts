@@ -52,6 +52,11 @@ const TOPICS: Array<[string, HelpTopic]> = [
     'Warehouses: each has its own stock and its own inventory ledger.',
     'Adjustments correct counted stock; transfers move stock between warehouses.',
     'Low stock and valuation show what to reorder and what your stock is worth.'] }],
+  ['/inventory/products', { title: 'Items, SKUs and barcodes', steps: [
+    'Leave the item code empty: Pluto numbers it from the category, e.g. ELE-MOB-00001 (Electronics › Mobiles). Set the prefixes on Categories.',
+    'The code is the item’s SKU and its barcode. It never changes after you save, so printed labels stay right.',
+    'On an item’s page, Print labels makes a PDF for a label printer (50 × 25 mm) or an A4 sticker sheet; print it at actual size.',
+    'In invoices, bills and stock documents, scan a label (or type the code) and press Enter to pick the item.'] }],
   ['/banking', { title: 'Cash and bank', steps: [
     'Accounts: add each bank account, cash box and mobile wallet with its opening balance.',
     'Received / paid list every money movement; transfers move money between your accounts.',
