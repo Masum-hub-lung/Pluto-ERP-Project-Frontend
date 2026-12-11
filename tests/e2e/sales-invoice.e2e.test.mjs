@@ -11,7 +11,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { OWNER, SALES, STORE, VIEWER, VIEWPORTS, apiFor, assertNoPageScroll, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
+import { OWNER, SALES, STORE, VIEWER, VIEWPORTS, apiFor, assertNoPageScroll, confirmIn, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
 
 let browser
 before(async () => { browser = await launch() })
@@ -187,7 +187,7 @@ test('too little stock: warned under the line, refused in the post dialog; bulk 
   await page.locator('tbody input[type=checkbox]').nth(1).waitFor() // real rows, not the loading skeleton
   for (const box of await page.locator('tbody input[type=checkbox]').all()) await box.check()
   await page.getByTestId('bulk-post').click()
-  await page.getByRole('button', { name: 'Post', exact: true }).last().click()
+  await confirmIn(page, 'Post')
   const failures = await page.getByTestId('bulk-post-failures').innerText()
   assert.match(failures, /INV-\d{4}-0002: .*more stock/)
   await page.getByRole('button', { name: 'Done' }).click()

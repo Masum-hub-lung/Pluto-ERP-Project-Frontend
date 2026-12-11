@@ -9,7 +9,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { ACCOUNTANT, OWNER, apiFor, launch, newPage as open, signIn } from './helpers.mjs'
+import { ACCOUNTANT, OWNER, apiFor, confirmIn, launch, newPage as open, signIn } from './helpers.mjs'
 
 let browser
 before(async () => { browser = await launch() })
@@ -65,7 +65,7 @@ test('TC-E2E-002: pay a bill from F4 → F5 → the bill is paid', async () => {
   await page.waitForFunction(() => document.querySelector('#rc-amount')?.value === '10000.00') // the bill balance (server figure) becomes the amount
   await page.locator('#rc-account').selectOption(String(ids.bank))
   await page.getByTestId('save-payment').click()
-  await page.getByRole('button', { name: 'Save payment' }).last().click()
+  await confirmIn(page, 'Save payment')
   await page.waitForURL(/\/purchases\/payments\/\d+$/)
   await page.getByTestId('payment-status').getByText('Posted').waitFor()
   assert.match(await page.getByTestId('payment-number').innerText(), /^PV-\d{4}-\d{4}$/)
@@ -85,7 +85,7 @@ test('BR-031: a payment larger than the bank balance is refused', async () => {
   await page.locator('#rc-account').selectOption(String(ids.bank))
   await page.getByTestId('apply-mode').getByText('Keep as advance').click()
   await page.getByTestId('save-payment').click()
-  await page.getByRole('button', { name: 'Save payment' }).last().click()
+  await confirmIn(page, 'Save payment')
   await page.getByText('More than the account holds').waitFor()
   assert.match(page.url(), /\/purchases\/payments\/new/, 'nothing saved')
   await context.close()
@@ -101,7 +101,7 @@ test('TC-PUR-006: an Accountant payment above the limit waits; the Owner approve
     await page.getByLabel('Amount paid (৳)').fill('70000')
     await page.locator('#rc-account').selectOption(String(ids.bank))
     await page.getByTestId('save-payment').click()
-    await page.getByRole('button', { name: 'Save payment' }).last().click()
+    await confirmIn(page, 'Save payment')
     await page.waitForURL(/\/purchases\/payments\/\d+$/)
     await page.getByTestId('payment-status').getByText('Awaiting approval').waitFor()
     paymentId = Number(/payments\/(\d+)/.exec(page.url())[1])

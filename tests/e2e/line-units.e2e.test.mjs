@@ -13,7 +13,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { OWNER, VIEWPORTS, apiFor, assertNoPageScroll, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
+import { OWNER, VIEWPORTS, apiFor, assertNoPageScroll, confirmIn as confirm, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
 
 let browser
 before(async () => { browser = await launch() })
@@ -34,7 +34,6 @@ async function go(page, path) {
 
 const ids = {}
 const onHand = () => sqlRows(`SELECT qty_on_hand FROM stock_balances WHERE product_id=${ids.product} AND warehouse_id=${ids.warehouse}`)[0]?.[0]
-const confirm = (page, name) => page.getByRole('button', { name, exact: true }).last().click()
 
 async function pickParty(page, search, name) {
   await page.locator('#doc-party').fill(search)

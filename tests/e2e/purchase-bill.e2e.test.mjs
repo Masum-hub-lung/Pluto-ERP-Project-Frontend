@@ -9,7 +9,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { ACCOUNTANT, OWNER, PASSWORD, STORE, VIEWPORTS, apiFor, assertNoPageScroll, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
+import { ACCOUNTANT, OWNER, PASSWORD, STORE, VIEWPORTS, apiFor, assertNoPageScroll, confirmIn, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
 
 let browser
 before(async () => { browser = await launch() })
@@ -183,7 +183,7 @@ test('owner deletes a draft; its number is voided', async () => {
   const num = await page.getByLabel('Bill number', { exact: true }).inputValue()
   await page.getByTestId('delete-draft').click()
   await page.getByLabel('Type the draft name to confirm').fill(num)
-  await page.getByRole('button', { name: 'Delete draft' }).last().click()
+  await confirmIn(page, 'Delete draft')
   await page.getByText('Draft deleted').waitFor()
   await page.waitForURL(/\/purchases\/bills$/)
   assert.equal(await page.locator('tbody tr', { hasText: 'CST-DEL' }).count(), 0)

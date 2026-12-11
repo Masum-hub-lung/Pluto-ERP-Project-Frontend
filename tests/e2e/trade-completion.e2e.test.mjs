@@ -12,7 +12,7 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { OWNER, VIEWER, VIEWPORTS, apiFor, assertNoPageScroll, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
+import { OWNER, VIEWER, VIEWPORTS, apiFor, assertNoPageScroll, confirmIn as confirm, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
 
 let browser
 before(async () => { browser = await launch() })
@@ -79,9 +79,6 @@ async function fillLine(page, qty, cost) {
   await page.getByLabel('Quantity, line 1').fill(qty)
   if (cost) await page.getByLabel('Cost, line 1').fill(cost)
 }
-
-/** The confirm button of the open dialog (its label can repeat the button that opened it). */
-const confirm = (page, name) => page.getByRole('button', { name, exact: true }).last().click()
 
 test('purchase order → bill: 80 of 100 arrive, the order is partly received', async () => {
   const { context, page, errors } = await newPage()

@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process'
 import { writeFileSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { OWNER, VIEWER, VIEWPORTS, apiFor, assertNoPageScroll, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
+import { OWNER, VIEWER, VIEWPORTS, apiFor, assertNoPageScroll, confirmIn as confirm, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
 
 let browser
 before(async () => { browser = await launch() })
@@ -33,7 +33,6 @@ async function go(page, path) {
   await page.waitForURL((u) => u.pathname + u.search === path, { waitUntil: 'commit' })
 }
 
-const confirm = (page, name) => page.getByRole('button', { name, exact: true }).last().click()
 const ids = {}
 const stock = (wh) => sqlRows(`SELECT qty_on_hand, total_value FROM stock_balances WHERE product_id=${ids.oil} AND warehouse_id=${wh}`)[0] ?? ['0.000', '0.00']
 const entryLines = (where) => sqlRows(`SELECT l.code, jl.debit, jl.credit FROM journal_lines jl JOIN ledgers l ON l.id = jl.ledger_id

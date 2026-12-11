@@ -9,7 +9,7 @@
  */
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { OWNER, PASSWORD, VIEWER, VIEWPORTS, apiFor, assertNoPageScroll, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
+import { OWNER, PASSWORD, VIEWER, VIEWPORTS, apiFor, assertNoPageScroll, confirmIn, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
 
 let browser
 before(async () => { browser = await launch() })
@@ -120,7 +120,7 @@ test('deactivating a signed-in user signs them out; the last Owner cannot be dem
   await page.goto('/settings/users')
   await page.getByTestId('users-table').getByText('Rahim Uddin').click()
   await page.getByTestId('deactivate-user').click()
-  await page.getByRole('button', { name: 'Deactivate' }).last().click()
+  await confirmIn(page, 'Deactivate')
   await page.getByText('Rahim Uddin is deactivated').waitFor()
 
   const guest = ids.guest.page
