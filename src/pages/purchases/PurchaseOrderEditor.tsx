@@ -195,12 +195,17 @@ function Editor({ mode, order, party }: { mode: 'new' | 'edit'; order: PurchaseO
   </>
 
   if (!editable && current) {
-    const lines = current.lines as unknown as OrderLine[]
-    const bills = (current.bills ?? []) as unknown as OrderBill[]
+    // Show whichever copy the server sent last. `current` is this component's own copy, taken once when it mounted and
+    // updated only by its own mutations, while the query keeps fetching the order again — with the bills made from it
+    // and the received quantities. Reading `current` here left the page on a cached order for good whenever the
+    // remount key (id + status) did not change, so the "Bills made from this order" card never appeared (11 Dec 2026).
+    const shown = order && order.version >= current.version ? order : current
+    const lines = shown.lines as unknown as OrderLine[]
+    const bills = (shown.bills ?? []) as unknown as OrderBill[]
     return (
       <>
-        <PageHeader eyebrow="Purchases · Purchase order" title={current.number}
-          description={`${current.party.name} · ${shortDate(current.order_date)}${current.expected_date ? ` · expected ${shortDate(current.expected_date)}` : ''}`} />
+        <PageHeader eyebrow="Purchases · Purchase order" title={shown.number}
+          description={`${shown.party.name} · ${shortDate(shown.order_date)}${shown.expected_date ? ` · expected ${shortDate(shown.expected_date)}` : ''}`} />
         {actions}
         <ProblemBanner error={formError} />
         <Card title="Items" padding="none">
@@ -208,11 +213,11 @@ function Editor({ mode, order, party }: { mode: 'new' | 'edit'; order: PurchaseO
             <DataTable caption="Order lines" rows={lines.map((l) => ({ id: l.id, item: `${l.product_name} · ${l.product_code}`, ordered: `${l.quantity} ${l.unit}`,
               received: l.received_quantity, remaining: l.remaining_quantity, cost: l.unit_cost, total: l.line_total }))}
               columns={[{ key: 'item', label: 'Item' }, { key: 'ordered', label: 'Ordered', align: 'right' }, { key: 'received', label: 'Received', align: 'right' },
-                { key: 'remaining', label: 'Still to come', align: 'right' }, { key: 'cost', label: `Cost (${current.currency_code})`, align: 'right' },
-                { key: 'total', label: `Amount (${current.currency_code})`, type: 'amount' }]} />
+                { key: 'remaining', label: 'Still to come', align: 'right' }, { key: 'cost', label: `Cost (${shown.currency_code})`, align: 'right' },
+                { key: 'total', label: `Amount (${shown.currency_code})`, type: 'amount' }]} />
           </div>
         </Card>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12, fontWeight: 600 }}>Total {formatTaka(current.total, { symbol: true })}</div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12, fontWeight: 600 }}>Total {formatTaka(shown.total, { symbol: true })}</div>
         {bills.length > 0 && (
           <Card title="Bills made from this order" padding="none">
             <DataTable caption="Bills" rows={bills.map((b) => ({ id: b.id, number: b.number, supplier: b.supplier_bill_no, date: shortDate(b.bill_date), status: b.status }))}
