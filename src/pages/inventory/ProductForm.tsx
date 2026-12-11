@@ -30,6 +30,9 @@ import { SkuPreview } from './SkuBarcode'
  * P3.2-FE-06/07). One form for both kinds: a service hides the stock sections and shows its expense account (CF-09).
  * Quantities never change here (BR-003): on-hand is read only. D4 details arrive in P11, so saving returns to D1.
  */
+/** A quantity the API sent that is not zero ("0.000"), so the row is worth showing. No maths: stock is the server's. */
+const nonZeroQty = (v?: string | null) => !!v && !/^0*(\.0*)?$/.test(v.trim())
+
 const FIELDS = ['item_type', 'name', 'code', 'category_id', 'stock_group_id', 'unit_id', 'barcode', 'selling_price', 'wholesale_price', 'last_purchase_cost',
   'tax_rule_id', 'income_ledger_id', 'expense_ledger_id', 'is_active', 'warehouses.*.reorder_level', 'warehouses.*.reorder_qty',
   'units', 'units.*.unit_id', 'units.*.factor'] as const
@@ -86,18 +89,27 @@ function Form({ mode, product }: { mode: 'add' | 'edit'; product: Product | null
   const [usedNotice, setUsedNotice] = useState<string | null>(null)
   const addAnother = useRef(false)
 
-  // Every active warehouse gets a row (D2 per-warehouse grid); on edit, inactive ones that still hold it are listed too.
+  // The warehouses that can be chosen (D2 per-warehouse grid); on edit, inactive ones that still hold it are listed too.
   const whRows = useMemo(() => {
     const held = new Set((product?.warehouses ?? []).map((l) => l.warehouse_id))
     return (allWarehouses.data ?? []).filter((w) => w.status !== 'inactive' || held.has(w.id)).map((w) => ({ id: w.id, name: w.name }))
   }, [allWarehouses.data, product])
+  // Only the warehouses the user picks get a row (owner, 11 Dec 2026): a company with 65 warehouses had a page-long
+  // table. On edit the ones that hold the item or already have a reorder level are shown, the rest are added below.
+  const savedRows = useMemo(() => {
+    const keep = new Set((product?.warehouses ?? [])
+      .filter((l) => nonZeroQty(l.qty_on_hand) || nonZeroQty(l.reorder_level) || nonZeroQty(l.reorder_qty))
+      .map((l) => l.warehouse_id))
+    return whRows.filter((w) => keep.has(w.id))
+  }, [product, whRows])
   const defaults = useMemo<ProductFormValues>(() => {
-    if (product) return toProductForm(product, String(units.data?.find((u) => u.name === product.unit)?.id ?? ''), whRows)
-    return { ...emptyProduct, warehouses: whRows.map((w) => ({ warehouse_id: w.id, name: w.name, reorder_level: '', reorder_qty: '' })) }
-  }, [product, units.data, whRows])
+    if (product) return toProductForm(product, String(units.data?.find((u) => u.name === product.unit)?.id ?? ''), savedRows)
+    return { ...emptyProduct, warehouses: [] }
+  }, [product, units.data, savedRows])
   const { register, control, handleSubmit, setError, reset, watch, setValue, formState: { errors, isDirty, isSubmitting, submitCount } } =
     useForm<ProductFormValues, unknown, ProductFormParsed>({ resolver: zodResolver(productSchema), defaultValues: defaults, mode: 'onSubmit' })
-  const { fields } = useFieldArray({ control, name: 'warehouses' })
+  const { fields, append, remove: removeRow } = useFieldArray({ control, name: 'warehouses' })
+  const unpicked = whRows.filter((w) => !fields.some((f) => f.warehouse_id === w.id))
   const extra = useFieldArray({ control, name: 'units' })
   const guard = useUnsavedChangesBlocker(isDirty, 'Your changes to this item have not been saved.')
 
@@ -334,12 +346,27 @@ function Form({ mode, product }: { mode: 'add' | 'edit'; product: Product | null
 
           {!service && (
             <Card title="Stock by warehouse" subtitle="Reorder level warns when stock falls to it; reorder quantity is what to buy then">
-              {fields.length === 0
+              {whRows.length === 0
                 ? <span style={{ color: 'var(--ink-muted)' }}>No active warehouses yet. Add one under Inventory › Warehouses.</span>
                 : (
+                  <>
+                  <div style={{ maxWidth: 420, marginBottom: 16 }}>
+                    <Field label="Add a warehouse" hint="Choose one to set its reorder level; the others need no setting" htmlFor="p-wh-add">
+                      <Select id="p-wh-add" value="" aria-label="Add a warehouse" disabled={unpicked.length === 0}
+                        onChange={(e) => {
+                          const w = unpicked.find((x) => String(x.id) === e.target.value)
+                          if (w) append({ warehouse_id: w.id, name: w.name, reorder_level: '', reorder_qty: '' })
+                        }}
+                        options={[{ value: '', label: unpicked.length === 0 ? 'Every warehouse is listed' : 'Choose a warehouse…' },
+                          ...unpicked.map((w) => ({ value: String(w.id), label: w.name }))]} />
+                    </Field>
+                  </div>
+                  {fields.length === 0
+                    ? <span style={{ color: 'var(--ink-muted)' }}>No warehouse chosen yet. Reorder levels are optional: add one above when you want a low-stock warning.</span>
+                    : (
                   <div style={{ overflowX: 'auto' }}>
                     <table className="lf-table" style={{ width: '100%', minWidth: 460 }}>
-                      <thead><tr><th>Warehouse</th>{mode === 'edit' && <th style={{ textAlign: 'right' }}>On hand</th>}<th style={{ width: 150 }}>Reorder level</th><th style={{ width: 150 }}>Reorder quantity</th></tr></thead>
+                      <thead><tr><th>Warehouse</th>{mode === 'edit' && <th style={{ textAlign: 'right' }}>On hand</th>}<th style={{ width: 150 }}>Reorder level</th><th style={{ width: 150 }}>Reorder quantity</th><th style={{ width: 44 }}><span className="lf-sr-only">Remove</span></th></tr></thead>
                       <tbody>
                         {fields.map((f, i) => (
                           <tr key={f.id}>
@@ -351,11 +378,14 @@ function Form({ mode, product }: { mode: 'add' | 'edit'; product: Product | null
                             <td><Input align="right" mono inputMode="decimal" aria-label={`Reorder quantity, ${f.name}`} {...register(`warehouses.${i}.reorder_qty`)}
                               invalid={!!err(`warehouses.${i}.reorder_qty`)} placeholder="0" />
                               {err(`warehouses.${i}.reorder_qty`) && <span role="alert" style={{ color: 'var(--negative)', fontSize: 12 }}>{err(`warehouses.${i}.reorder_qty`)}</span>}</td>
+                            <td><IconButton icon="trash-2" label={`Remove ${f.name}`} onClick={() => removeRow(i)} /></td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
+                    )}
+                  </>
                 )}
               <p style={{ margin: '12px 0 0', fontSize: 13, color: 'var(--ink-muted)' }}>Opening stock is entered once stock posting is live (phase 4); quantities change only through bills and stock documents.</p>
             </Card>
