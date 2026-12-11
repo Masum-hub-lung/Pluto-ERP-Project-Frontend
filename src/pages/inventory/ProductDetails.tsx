@@ -5,6 +5,7 @@ import type { StockLevel } from '../../api/contract.gen'
 import { useProduct } from '../../api/inventory'
 import { useSession } from '../../auth/session'
 import { ds, type DataColumn } from '../../ds'
+import { isPositiveAmount } from '../../lib/decimal'
 import { formatTaka } from '../../lib/format'
 import { ActivityTimeline } from '../../components/ActivityTimeline'
 import { PageSkeleton } from '../../components/PageSkeleton'
@@ -42,6 +43,7 @@ export function ProductDetails() {
   if (!q.data) return <PageSkeleton template="detail" />
   const p = q.data.product
   const tracked = p.track_stock
+  const priced = isPositiveAmount(p.selling_price) // 0.00 = added before it was priced
   const status = STATUS[p.stock_status] ?? STATUS.not_tracked!
 
   const actions: HeaderAction[] = [
@@ -64,7 +66,7 @@ export function ProductDetails() {
   const facts = [
     { label: 'Code', value: p.code }, { label: 'Type', value: tracked ? 'Stock item' : 'Service' }, { label: 'Unit', value: p.unit },
     { label: 'Category', value: p.category?.name ?? '—' }, { label: 'Stock group', value: p.stock_group?.name ?? '—' }, { label: 'Barcode', value: p.barcode || '—' },
-    { label: 'Selling price', value: formatTaka(p.selling_price, { symbol: true }) },
+    { label: 'Selling price', value: priced ? formatTaka(p.selling_price, { symbol: true }) : 'Not priced yet' },
     { label: 'Wholesale price', value: p.wholesale_price ? formatTaka(p.wholesale_price, { symbol: true }) : '—' },
     ...(costs ? [{ label: 'Last purchase cost', value: p.last_purchase_cost ? formatTaka(p.last_purchase_cost, { symbol: true }) : '—' }] : []),
     { label: 'Preferred supplier', value: p.preferred_supplier?.name ?? '—' },
@@ -74,7 +76,7 @@ export function ProductDetails() {
     <>
       <DetailHeader title={p.name} testId="product-name" actions={actions}
         badges={<><Badge tone={status.tone} dot>{status.label}</Badge>{!p.is_active && <Badge tone="neutral">Inactive</Badge>}</>}
-        facts={<><span className="lf-code">{p.code}</span>{p.category && <span>{p.category.name}</span>}<span>{formatTaka(p.selling_price, { symbol: true })} per {p.unit}</span></>} />
+        facts={<><span className="lf-code">{p.code}</span>{p.category && <span>{p.category.name}</span>}<span>{priced ? `${formatTaka(p.selling_price, { symbol: true })} per ${p.unit}` : 'Not priced yet'}</span></>} />
 
       {tracked && (
         <div className="lf-grid" style={{ marginBottom: 16 }}>

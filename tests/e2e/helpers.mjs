@@ -94,6 +94,20 @@ export function sqlRows(statement) {
 }
 
 /**
+ * Clicks a button of the modal dialog (or, on phones, the bottom sheet) that has just been opened, once it is there.
+ * Use it for every confirm button: its label usually repeats the button that opened the dialog, and
+ * `getByRole('button', { name }).last()` cannot tell them apart — a locator resolves against the DOM as it is at
+ * that moment and does not wait for a second match to appear, so before the dialog renders `.last()` is the page's
+ * own button again, the click does nothing, and the test waits for a result that never comes (the race that made
+ * vendor-payments flaky on 11 Dec 2026 and is the likeliest cause of the nightly CI failures).
+ */
+export async function confirmIn(page, name) {
+  const dialog = page.locator('[role="dialog"][aria-modal="true"]').last()
+  await dialog.waitFor()
+  await dialog.getByRole('button', { name, exact: true }).click()
+}
+
+/**
  * Direct API calls with the app's own access token (read from its requests). Calling /auth/refresh here instead
  * would rotate the refresh cookie under the app. Call it before signIn() so the first token is seen.
  */

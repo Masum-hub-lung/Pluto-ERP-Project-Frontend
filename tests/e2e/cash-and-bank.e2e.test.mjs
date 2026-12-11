@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { OWNER, VIEWPORTS, apiFor, assertNoPageScroll, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
+import { OWNER, VIEWPORTS, apiFor, assertNoPageScroll, confirmIn, launch, newPage as open, signIn, sqlRows } from './helpers.mjs'
 
 let browser
 before(async () => { browser = await launch() })
@@ -129,7 +129,7 @@ test('G10 import a statement (twice refused), reconcile to zero and finish; G12 
   await page.getByTestId('statement-input').setInputFiles(file)
   await page.getByTestId('run-statement-import').click()
   await page.getByText('Already imported', { exact: true }).waitFor()
-  await page.getByRole('button', { name: 'Cancel' }).last().click()
+  await confirmIn(page, 'Cancel')
 
   await page.getByTestId('reconcile').click()
   await page.locator('#rec-balance').fill('119835.00') // 250,000 − 100,050 − 30,000 − 115
@@ -142,7 +142,7 @@ test('G10 import a statement (twice refused), reconcile to zero and finish; G12 
   await page.getByText('Entry recorded and matched').waitFor()
   await page.getByTestId('rec-difference').getByText('0.00').waitFor()
   await page.getByTestId('finish-rec').click()
-  await page.getByRole('button', { name: 'Finish', exact: true }).last().click()
+  await confirmIn(page, 'Finish')
   await page.getByText('Reconciliation finished').waitFor()
   assert.deepEqual(sqlRows(`SELECT status FROM bank_reconciliations ORDER BY id DESC LIMIT 1`), [['finished']])
   assert.deepEqual(sqlRows(`SELECT last_reconciled_on FROM money_accounts WHERE id=${ids.sonali.id}`), [[today]])

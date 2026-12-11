@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Product, ProductInput } from '../api/contract.gen'
+import { isPositiveAmount } from './decimal'
 
 /**
  * Client-side shape checks for D2/D3 (03 §7 layer 1; backlog P3.2-FE-06/07). Amounts stay decimal strings (never
@@ -20,7 +21,8 @@ export const productSchema = z.object({
   stock_group_id: z.string(),
   unit_id: z.string().min(1, 'Choose a unit'),
   barcode: z.string().trim().max(40, 'Use at most 40 characters'),
-  selling_price: z.string().trim().min(1, 'Enter the selling price').regex(moneyRx, 'Enter an amount with up to 2 decimals, e.g. "920.00"'),
+  /** Optional (owner, 10 Dec 2026): empty = not priced yet, the server saves 0.00. */
+  selling_price: z.string().trim().refine((v) => v === '' || moneyRx.test(v), 'Enter an amount with up to 2 decimals, e.g. "920.00"'),
   wholesale_price: optional(moneyRx, 'Enter an amount with up to 2 decimals'),
   last_purchase_cost: optional(costRx, 'Enter a cost with up to 4 decimals'),
   tax_rule_id: z.string(),
@@ -57,7 +59,7 @@ export function toProductForm(p: Product, unitId: string, warehouses: { id: numb
   const levels = new Map((p.warehouses ?? []).map((l) => [l.warehouse_id, l]))
   return {
     item_type: p.item_type, name: p.name, code: p.code, category_id: p.category ? String(p.category.id) : '', stock_group_id: p.stock_group ? String(p.stock_group.id) : '',
-    unit_id: p.unit_id ? String(p.unit_id) : unitId, barcode: p.barcode ?? '', selling_price: p.selling_price, wholesale_price: p.wholesale_price ?? '', last_purchase_cost: p.last_purchase_cost ?? '',
+    unit_id: p.unit_id ? String(p.unit_id) : unitId, barcode: p.barcode ?? '', selling_price: isPositiveAmount(p.selling_price) ? p.selling_price : '', wholesale_price: p.wholesale_price ?? '', last_purchase_cost: p.last_purchase_cost ?? '',
     tax_rule_id: p.tax_rule_id ? String(p.tax_rule_id) : '', income_ledger_id: String(p.income_ledger_id), expense_ledger_id: '', is_active: p.is_active,
     warehouses: warehouses.map((w) => ({ warehouse_id: w.id, name: w.name, reorder_level: trimZeros(levels.get(w.id)?.reorder_level), reorder_qty: trimZeros(levels.get(w.id)?.reorder_qty) })),
     units: (p.units ?? []).filter((u) => !u.is_base).map((u) => ({ unit_id: String(u.unit_id), factor: trimZeros(u.factor) })),
@@ -81,7 +83,7 @@ export function toProductInput(v: ProductFormParsed, mode: 'add' | 'edit'): Prod
   const service = v.item_type === 'service'
   const input: ProductInput = {
     item_type: v.item_type, name: v.name.trim(), category_id: id(v.category_id), stock_group_id: id(v.stock_group_id), unit_id: Number(v.unit_id),
-    barcode: nil(v.barcode), selling_price: v.selling_price.trim(), wholesale_price: nil(v.wholesale_price), last_purchase_cost: service ? null : nil(v.last_purchase_cost),
+    barcode: nil(v.barcode), selling_price: nil(v.selling_price), wholesale_price: nil(v.wholesale_price), last_purchase_cost: service ? null : nil(v.last_purchase_cost),
     tax_rule_id: id(v.tax_rule_id), income_ledger_id: Number(v.income_ledger_id), is_active: v.is_active,
   }
   // The code (SKU) is the value of the item's barcode labels: set once on create (empty = the category's next number), never sent on edit.
